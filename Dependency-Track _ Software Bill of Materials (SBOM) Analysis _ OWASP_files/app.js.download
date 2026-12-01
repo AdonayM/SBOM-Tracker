@@ -1,0 +1,68 @@
+/*
+  Site interactivity. Served as a static file from /js/app.js so it is covered
+  by `script-src 'self'` in the Content-Security-Policy (no inline app scripts).
+*/
+(function () {
+  'use strict';
+
+  function init() {
+    // Mobile navigation toggle
+    var toggle = document.getElementById('menuToggle');
+    var menu = document.getElementById('mobileMenu');
+    if (toggle && menu) {
+      toggle.addEventListener('click', function () {
+        var open = menu.classList.toggle('hidden');
+        toggle.setAttribute('aria-expanded', String(!open));
+        toggle.setAttribute('aria-label', open ? 'Open menu' : 'Close menu');
+      });
+      menu.querySelectorAll('a').forEach(function (a) {
+        a.addEventListener('click', function () {
+          menu.classList.add('hidden');
+          toggle.setAttribute('aria-expanded', 'false');
+          toggle.setAttribute('aria-label', 'Open menu');
+        });
+      });
+    }
+
+    // Copy the install command
+    var copyBtn = document.getElementById('copyCmd');
+    var copyLabel = document.getElementById('copyLabel');
+    if (copyBtn && copyLabel && navigator.clipboard) {
+      var command = copyBtn.getAttribute('data-command') || '';
+      copyBtn.addEventListener('click', function () {
+        navigator.clipboard.writeText(command).then(
+          function () {
+            copyLabel.textContent = 'Copied';
+            setTimeout(function () {
+              copyLabel.textContent = 'Copy';
+            }, 1800);
+          },
+          function () {
+            copyLabel.textContent = 'Press Ctrl+C';
+          }
+        );
+      });
+    }
+
+    // Back-to-top button
+    var toTop = document.getElementById('toTop');
+    if (toTop) {
+      var onScroll = function () {
+        var show = window.scrollY > 600;
+        toTop.style.opacity = show ? '1' : '0';
+        toTop.style.pointerEvents = show ? 'auto' : 'none';
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      toTop.addEventListener('click', function () {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      onScroll();
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

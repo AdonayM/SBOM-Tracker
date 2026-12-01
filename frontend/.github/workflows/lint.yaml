@@ -1,0 +1,39 @@
+name: Lint
+on:
+  push:
+    branches:
+      - '4.14.x' # Release branch
+      - 'feature-**' # Feature branches
+  pull_request:
+    branches:
+      - '4.14.x' # Release branch
+      - 'feature-**' # Feature branches
+
+permissions: {}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # tag=v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up NodeJs
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # tag=v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Lint Prettier
+        run: npm run prettier
+        continue-on-error: false
+
+      - name: Lint ESLint
+        run: npm run eslint
+        continue-on-error: true

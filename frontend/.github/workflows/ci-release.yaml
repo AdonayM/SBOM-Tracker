@@ -1,0 +1,66 @@
+name: Release CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      version-to-bump:
+        type: choice
+        required: true
+        description: 'Select which part of the version to bump and release'
+        options:
+          - patch
+          - minor
+          - major
+          - prepatch
+          - preminor
+          - premajor
+          - prerelease
+
+permissions: {}
+
+jobs:
+  prepare-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # tag=v7.0.1
+        with:
+          token: ${{ secrets.BOT_RELEASE_GITHUB_TOKEN }}
+
+      - name: Set up NodeJs
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # tag=v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Bump version and tag via NodeJS
+        env:
+          VERSION_TO_BUMP: ${{ github.event.inputs.version-to-bump }}
+          GIT_REF: ${{ github.ref }}
+        run: |-
+          git config user.name "dependencytrack-bot"
+          git config user.email "106437498+dependencytrack-bot@users.noreply.github.com"
+
+          npm version "${VERSION_TO_BUMP}" --tag-version-prefix="" -m "prepare-release: set version to %s"
+
+          VERSION=$(jq -r '.version' package.json)
+          git push origin "HEAD:${GIT_REF}" "${VERSION}"
+
+      - name: Create GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.BOT_RELEASE_GITHUB_TOKEN }}
+          VERSION_TO_BUMP: ${{ github.event.inputs.version-to-bump }}
+          GIT_REF_NAME: ${{ github.ref_name }}
+        run: |-
+          VERSION=$(jq -r '.version' package.json)
+          GH_OPTS=""
+
+          if [[ "${VERSION_TO_BUMP}" == *pre* ]]; then
+            GH_OPTS="--prerelease"
+          fi
+
+          gh release create "${VERSION}" ${GH_OPTS} \
+            --target "${GIT_REF_NAME}" \
+            --title "${VERSION}" \
+            --draft \
+            --generate-notes

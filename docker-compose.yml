@@ -1,0 +1,62 @@
+services:
+  dtrack-apiserver:
+    image: dependencytrack/apiserver:latest
+    environment:
+      - ALPINE_DATABASE_MODE=external
+      - ALPINE_DATABASE_URL=jdbc:postgresql://postgres:5432/dtrack
+      - ALPINE_DATABASE_DRIVER=org.postgresql.Driver
+      - ALPINE_DATABASE_USERNAME=dtrack
+      - ALPINE_DATABASE_PASSWORD=dtrack
+      - TASK_PORTFOLIO_VULNERABILITY_ANALYSIS_INTERVAL=240
+      - TASK_MIRROR_NVD_INTERVAL=14400
+      - TASK_MIRROR_GITHUB_ADVISORIES_INTERVAL=14400
+      - TASK_MIRROR_OSV_INTERVAL=14400
+      - TASK_METRICS_UPDATE_INTERVAL=30
+    depends_on:
+      - postgres
+    volumes:
+      - 'dependency-track:/data'
+    ports:
+      - "8081:8080"
+    restart: unless-stopped
+
+  dtrack-frontend:
+    image: mycompany/dtrack-frontend:custom
+    depends_on:
+      - dtrack-apiserver
+    volumes:
+      - ./kev-data:/opt/owasp/dependency-track-frontend/static/kev:ro
+    environment:
+      - API_BASE_URL=http://10.14.212.241:8081
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=dtrack
+      - POSTGRES_USER=dtrack
+      - POSTGRES_PASSWORD=dtrack
+    volumes:
+      - 'dependency-track-pg:/var/lib/postgresql/data'
+    restart: unless-stopped
+
+  cisa-kev-sync:
+    image: python:3.12-alpine
+    depends_on:
+      - dtrack-apiserver
+    volumes:
+      - ./kev_sync.py:/app/kev_sync.py:ro
+      - ./kev-data:/kev-data
+    environment:
+      - DTRACK_URL=http://dtrack-apiserver:8080
+      - DTRACK_API_KEY=odt_sVORRDBF_spjIgdXp0NvbF4R3l8LAVs7NgrfJtlO0
+      - MATTERMOST_WEBHOOK=PASTE_YOUR_MATTERMOST_WEBHOOK_HERE
+      - SYNC_INTERVAL_SECONDS=14400
+    command: python /app/kev_sync.py
+    restart: unless-stopped
+
+volumes:
+  dependency-track:
+  dependency-track-pg:
